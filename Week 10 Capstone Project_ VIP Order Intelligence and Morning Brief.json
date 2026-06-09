@@ -1,0 +1,850 @@
+{
+  "name": "Week 10 Capstone Project: VIP Order Intelligence and Morning Brief",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e8feb90d-821a-4f9f-9e13-84373c2c8ec9",
+              "name": "highValueLimit",
+              "value": 10000,
+              "type": "number"
+            },
+            {
+              "id": "64019afe-834d-46c3-9a97-489a6707e543",
+              "name": "environment",
+              "value": "PROD",
+              "type": "string"
+            },
+            {
+              "id": "7b0e66b9-a776-443f-9d39-c132595b14b9",
+              "name": "aiTone",
+              "value": "Professional and Concise",
+              "type": "string"
+            },
+            {
+              "id": "bcffbef5-ed30-4e19-925d-de9357fbc1c7",
+              "name": "primaryModel",
+              "value": "openRouter",
+              "type": "string"
+            },
+            {
+              "id": "e9256d79-de8c-4bb8-9ca6-025a74e8f5e8",
+              "name": "fallbackModel",
+              "value": "mistral",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -848,
+        -80
+      ],
+      "id": "28f0c46d-f8e9-4b7a-9dde-dd3abce23ed6",
+      "name": "CONFIG:Threshold"
+    },
+    {
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1WJ47TMGtp-mSskOitr7y4ktIlqoMubYx8-Zpa25c100/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WJ47TMGtp-mSskOitr7y4ktIlqoMubYx8-Zpa25c100/edit#gid=0"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -624,
+        -80
+      ],
+      "id": "5e168940-1621-4b20-99ab-16b2d6bf3235",
+      "name": "Daily Orders",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "IqJ8S4pPhyPVUdgw",
+          "name": "n8n Google sheet OAuth"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 8
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -1072,
+        -80
+      ],
+      "id": "11225d0f-fae2-4164-a61c-ae9ccde288e6",
+      "name": "Trigger: 8AM"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "caead4ba-2080-4dc3-9d89-2e1c44755674",
+              "leftValue": "={{ $json.OrderAmount }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            },
+            {
+              "id": "63387f7b-402f-45c3-afe8-6bcd5fe7ee1c",
+              "leftValue": "={{ $json.OrderAmount }}",
+              "rightValue": 1,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -400,
+        -80
+      ],
+      "id": "3d3e3406-5fbe-4cc3-a4a0-c7417ca72989",
+      "name": "Scope Guard",
+      "notesInFlow": true,
+      "notes": "Sanity check to prevent AI crashes on bad data"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "16eb551a-3c31-4be0-8b44-b45b2549a0ed",
+              "leftValue": "={{ $json.OrderAmount }}",
+              "rightValue": "={{ $('CONFIG:Threshold').item.json.highValueLimit }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -176,
+        -176
+      ],
+      "id": "7803d968-d12a-477a-add2-b335237ac557",
+      "name": "High Value"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('CONFIG:Threshold').item.json.aiTone }}",
+        "hasOutputParser": true,
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "=You are a sales assistant. Summarize this order details for the sales team. \nTone to use: {{ $('CONFIG:Threshold').item.json.aiTone }}\n\nProcess this incoming data payload:\nCustomer: {{ $json.CustomerName }}\nAmount: ${{ $json.OrderAmount }}\nDetails: {{ $json.OrderDetails }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        144,
+        -176
+      ],
+      "id": "8ff9d55f-77b2-4b20-9fd8-99f1b0df0306",
+      "name": "Summarize Flagged Orders",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 0,
+      "executeOnce": false,
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "model": "openrouter/free",
+        "options": {
+          "maxTokens": 10000,
+          "temperature": 0.5,
+          "maxRetries": 2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        48,
+        64
+      ],
+      "id": "b82b8506-ae20-4d9d-85eb-ef62a4eea2ae",
+      "name": "OpenRouter Chat Model",
+      "retryOnFail": true,
+      "credentials": {
+        "openRouterApi": {
+          "id": "K5UNHrx53x8xilPR",
+          "name": "OpenRouter account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "magistral-small-latest",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        176,
+        64
+      ],
+      "id": "bff9e84a-8147-431e-8e32-0f99d1d1816a",
+      "name": "Mistral Cloud Chat Model",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ReI9W9mCHd4c4ccr",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $now }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        272,
+        64
+      ],
+      "id": "35ca6d98-3cf3-4465-8b2a-b4d2c7cbba07",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "sendTo": "angatiamp@gmail.com",
+        "subject": "=High Value VIP Order Detected: {{ $('High Value').item.json.CustomerName }}",
+        "message": "={{ $json.output.briefSummary }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1072,
+        -368
+      ],
+      "id": "910a87a2-fce3-40b3-9de7-fa542b406175",
+      "name": "Send a message",
+      "webhookId": "d2e74618-91c4-49da-8a32-9c7d9407691e",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "WyC7TqhSjR9NQels",
+          "name": "My n8n Project Gmail account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"customerName\": {\n      \"type\": \"string\",\n      \"description\": \"The name of the VIP customer.\"\n    },\n    \"orderAmount\": {\n      \"type\": \"number\",\n      \"description\": \"The total financial value of the order.\"\n    },\n    \"briefSummary\": {\n      \"type\": \"string\",\n      \"description\": \"A concise summary of the order details tailored for the account managers.\"\n    }\n  },\n  \"required\": [\"customerName\", \"orderAmount\", \"briefSummary\"]\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        432,
+        64
+      ],
+      "id": "d7ddef73-5e73-4c0b-99f8-c39e82a61134",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        512,
+        272
+      ],
+      "id": "e252726f-0b63-42ab-be97-436927dc8dbb",
+      "name": "Mistral Cloud Chat Model1",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ReI9W9mCHd4c4ccr",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "7f5eff7a-c3d3-412a-9b90-e4077bab39fc",
+              "name": "OrderID",
+              "value": "={{ $('Daily Orders').item.json.OrderID }}",
+              "type": "string"
+            },
+            {
+              "id": "044fa48f-52b4-42f2-abe1-5a5c3e157343",
+              "name": "CustomerName",
+              "value": "={{ $('Summarize Flagged Orders').item.json.output.customerName }}",
+              "type": "string"
+            },
+            {
+              "id": "eb3d1d5c-904c-46a2-bf0b-4652579d6071",
+              "name": "OrderAmount",
+              "value": "={{ $('Summarize Flagged Orders').item.json.output.orderAmount }}",
+              "type": "number"
+            },
+            {
+              "id": "d205617b-b81d-44b2-9da4-be9255b35e12",
+              "name": "Summary",
+              "value": "={{ $('Summarize Flagged Orders').item.json.output.briefSummary }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1552,
+        -368
+      ],
+      "id": "90ac3812-b23e-4ed1-ac80-712a383962e3",
+      "name": "Flagged Orders"
+    },
+    {
+      "parameters": {
+        "content": "Data Input and Config",
+        "height": 272,
+        "width": 608,
+        "color": 6
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -1104,
+        -192
+      ],
+      "typeVersion": 1,
+      "id": "01d072e1-2afb-4251-b301-f37d1c73fcc3",
+      "name": "Sticky Note"
+    },
+    {
+      "parameters": {
+        "content": "Validation and Logic",
+        "height": 400,
+        "width": 368,
+        "color": "#CF3907"
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -432,
+        -224
+      ],
+      "typeVersion": 1,
+      "id": "e53b5526-508a-4d01-8f48-0fc21d76c891",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "content": "Processing and Output\n",
+        "height": 896,
+        "width": 736,
+        "color": 4
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        16,
+        -448
+      ],
+      "typeVersion": 1,
+      "id": "9664cb2f-5d26-42df-9b75-e24934c6a7e3",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [
+        -176,
+        32
+      ],
+      "id": "1540b57d-1945-48b1-9541-5008bc769366",
+      "name": "No Operation, do nothing"
+    },
+    {
+      "parameters": {
+        "model": "openrouter/free",
+        "options": {
+          "maxTokens": 1000,
+          "temperature": 0.5,
+          "maxRetries": 2
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenRouter",
+      "typeVersion": 1,
+      "position": [
+        800,
+        256
+      ],
+      "id": "b984ee9f-789c-494e-a5e5-f2809213ab11",
+      "name": "OpenRouter Chat Model1",
+      "credentials": {
+        "openRouterApi": {
+          "id": "K5UNHrx53x8xilPR",
+          "name": "OpenRouter account"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        928,
+        256
+      ],
+      "id": "22d1ea02-a23b-45c0-9159-461a9efa3aab",
+      "name": "Mistral Cloud Chat Model2",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ReI9W9mCHd4c4ccr",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $now }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        1056,
+        256
+      ],
+      "id": "b10e9d3f-28a5-4748-bd83-15227aff9bc9",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"customerName\": {\n      \"type\": \"string\",\n      \"description\": \"The name of the VIP customer.\"\n    },\n    \"orderAmount\": {\n      \"type\": \"number\",\n      \"description\": \"The total financial value of the order.\"\n    },\n    \"briefSummary\": {\n      \"type\": \"string\",\n      \"description\": \"A concise summary of the order details tailored for the account managers.\"\n    }\n  },\n  \"required\": [\"customerName\", \"orderAmount\", \"briefSummary\"]\n}\n",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1184,
+        256
+      ],
+      "id": "ccc1b543-7b4f-435f-8a5d-865f8b5a4f14",
+      "name": "Structured Output Parser1"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatMistralCloud",
+      "typeVersion": 1,
+      "position": [
+        1264,
+        464
+      ],
+      "id": "61dbedb6-4507-438e-95b8-e7f850173c73",
+      "name": "Mistral Cloud Chat Model3",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "ReI9W9mCHd4c4ccr",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('CONFIG:Threshold').item.json.aiTone }}",
+        "hasOutputParser": true,
+        "needsFallback": true,
+        "options": {
+          "systemMessage": "=You are a sales assistant. Summarize this order details for the sales team. \nTone to use: {{ $('CONFIG:Threshold').item.json.aiTone }}\n\nProcess this incoming data payload:\nCustomer: {{ $('Daily Orders').item.json.CustomerName }}\nAmount: ${{ $('Daily Orders').item.json.OrderAmount }}\nDetails: {{ $('Daily Orders').item.json.OrderDetails }}"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        768,
+        0
+      ],
+      "id": "473e76e7-1e0a-4d05-833d-142df9870f72",
+      "name": "Summarize FallBack"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "4519776c-e1d7-49d2-ace6-b66885acc07e",
+              "leftValue": "={{ $json.output.briefSummary }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        832,
+        -304
+      ],
+      "id": "88634a1b-49c7-47cc-af5f-c80461f492f8",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1WJ47TMGtp-mSskOitr7y4ktIlqoMubYx8-Zpa25c100/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": 350276905,
+          "mode": "list",
+          "cachedResultName": "Systemlogs",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1WJ47TMGtp-mSskOitr7y4ktIlqoMubYx8-Zpa25c100/edit#gid=350276905"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1040,
+        -208
+      ],
+      "id": "74e150ee-31c4-4187-ab14-ccad6af96926",
+      "name": "Append or update row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "IqJ8S4pPhyPVUdgw",
+          "name": "n8n Google sheet OAuth"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "CONFIG:Threshold": {
+      "main": [
+        [
+          {
+            "node": "Daily Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Trigger: 8AM": {
+      "main": [
+        [
+          {
+            "node": "CONFIG:Threshold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Daily Orders": {
+      "main": [
+        [
+          {
+            "node": "Scope Guard",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scope Guard": {
+      "main": [
+        [
+          {
+            "node": "High Value",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "No Operation, do nothing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "High Value": {
+      "main": [
+        [
+          {
+            "node": "Summarize Flagged Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize Flagged Orders",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize Flagged Orders",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Summarize Flagged Orders",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize Flagged Orders": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Summarize FallBack",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message": {
+      "main": [
+        [
+          {
+            "node": "Flagged Orders",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Summarize Flagged Orders",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenRouter Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize FallBack",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Summarize FallBack",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "Summarize FallBack",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Summarize FallBack",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mistral Cloud Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Structured Output Parser1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Append or update row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarize FallBack": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "dcae0927-7eff-485b-bdc6-060a6a6f3964",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "51f2e3dc1d886707796e3d5a7b0be0295e43a656efccba6da91148885869edc4"
+  },
+  "id": "AcUcZeuOjGv4DlpQ",
+  "tags": []
+}
